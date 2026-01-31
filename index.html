@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusTrace - Monitoramento em Tempo Real</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; background: #f4f4f9; }
+        header { background: #2c3e50; color: white; padding: 1rem; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 1000; }
+        #map { flex-grow: 1; z-index: 1; }
+        .info-panel { position: absolute; bottom: 20px; left: 20px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); z-index: 1000; min-width: 200px; }
+        .status-dot { height: 10px; width: 10px; background-color: #27ae60; border-radius: 50%; display: inline-block; margin-right: 5px; }
+        h3 { margin: 0 0 10px 0; color: #2c3e50; font-size: 16px; }
+        p { margin: 5px 0; font-size: 14px; color: #666; }
+        .speed-val { font-weight: bold; color: #2980b9; }
+    </style>
+</head>
+<body>
+
+<header>
+    <strong>BusTrace MVP</strong> - Rastreamento B2B
+</header>
+
+<div id="map"></div>
+
+<div class="info-panel">
+    <h3><span class="status-dot"></span> Veículo em Operação</h3>
+    <p>Velocidade: <span id="speed" class="speed-val">0</span> km/h</p>
+    <p>Última atualização: <span id="time">--:--:--</span></p>
+    <p>ID do Ônibus: <strong>001 - Paracatu</strong></p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // Inicializa o mapa focado na sua região (Paracatu)
+    const map = L.map('map').setView([-17.2249, -46.8572], 15);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Ícone personalizado para o ônibus
+    const busIcon = L.icon({
+        iconUrl: 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png', // Ícone de ônibus
+        iconSize: [40, 40],
+        iconAnchor: [20, 20]
+    });
+
+    let marker = L.marker([-17.2249, -46.8572], {icon: busIcon}).addTo(map);
+
+    async function atualizarInterface() {
+        try {
+            const response = await fetch('/posicao-atual');
+            const data = await response.json();
+            
+            if (data.lat && data.lon) {
+                const novaPos = [parseFloat(data.lat), parseFloat(data.lon)];
+                
+                // Move o marcador suavemente
+                marker.setLatLng(novaPos);
+                
+                // Centraliza o mapa se o ônibus se mover muito
+                map.panTo(novaPos);
+
+                // Atualiza o painel lateral
+                document.getElementById('speed').innerText = parseFloat(data.speed).toFixed(1);
+                const dataHora = new Date(data.time);
+                document.getElementById('time').innerText = dataHora.toLocaleTimeString();
+            }
+        } catch (err) {
+            console.error("Erro ao carregar dados do GPS:", err);
+        }
+    }
+
+    // Atualiza a cada 1 segundo para acompanhar o GPS Logger
+    setInterval(atualizarInterface, 1000);
+</script>
+
+</body>
+</html>
